@@ -1,0 +1,41 @@
+{
+  "name": "dsh-wabug",
+  "version": "1.0.0",
+  "description": "杀神模式：bug杀手就是你——监听测试与编译报错数变化，触发 First Blood、Double Kill、RAMPAGE!!、Godlike! 与 SHUT DOWN! / DENIED! 播报与音效。",
+  "license": "SEE LICENSE IN LICENSE",
+  "type": "module",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "presets",
+    "assets",
+    "locale",
+    "README.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": [
+        "./cordis.patch.yml",
+        "./presets/wabug.patch.yml"
+      ]
+    },
+    "client": {
+      "inject": [
+        "@deepseek-ai/dsh-api-gateway"
+      ],
+      "platform": "web",
+      "immediately": true
+    }
+  },
+  "engines": {
+    "node": ">=22.16.0"
+  }
+}

@@ -1,0 +1,8 @@
+# 杀神模式：宿主钩子按 preset `wabug` 认会话。
+- insert:
+    - id: dsh-wabug
+      name: dsh-wabug
+      config:
+        # 只认这个 preset 的会话
+        agentPreset: wabug
+        multiKillWindowMs: 600000
