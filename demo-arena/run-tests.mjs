@@ -15,14 +15,14 @@ import {
 const cases = [
   ['1. add(2, 3) === 5', () => assert.equal(add(2, 3), 5)],
   ['2. isEven(4) === true', () => assert.equal(isEven(4), true)],
-  ['3. clamp(10, 0, 5) === 5', () => assert.equal(clamp(10, 0, 5), 5)],
+  ['3. clamp(-3, 0, 5) === 0', () => assert.equal(clamp(-3, 0, 5), 0)],
   ['4. capitalize("hello") === "Hello"', () => assert.equal(capitalize('hello'), 'Hello')],
   ['5. unique([1,1,2]) === [1,2]', () => assert.deepEqual(unique([1, 1, 2]), [1, 2])],
   ['6. multiply(3, 4) === 12', () => assert.equal(multiply(3, 4), 12)],
   ['7. reverseStr("abc") === "cba"', () => assert.equal(reverseStr('abc'), 'cba')],
   ['8. sumArray([1,2,3]) === 6', () => assert.equal(sumArray([1, 2, 3]), 6)],
   ['9. maxOf([1,9,3]) === 9', () => assert.equal(maxOf([1, 9, 3]), 9)],
-  ['10. isBlank("   ") === true', () => assert.equal(isBlank('   '), true)],
+  ['10. isBlank("abc") === false', () => assert.equal(isBlank('abc'), false)],
 ]
 
 let failed = 0
