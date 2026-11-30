@@ -9,6 +9,5 @@
       config:
         agentPreset: wabug
         scope: preset
-        multiKillWindowMs: 600000
         # workspaces:
         #   - C:/path/to/your/project

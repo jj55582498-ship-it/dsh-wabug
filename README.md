@@ -5,8 +5,8 @@
 把每一次修 Bug 变成高燃 MOBA 连杀播报！即使你不是程序员，也能通过内置靶场一分钟体验全部连杀、超神与反转音效。
 
 ## 核心机制
-1. **双轨连杀系统**
-   - **短时连杀（10 分钟窗口）**：`First Blood!`（附带清脆「叮铃~」金币补刀音效）→ `Double Kill!` → `Triple Kill!` → `Ultra Kill!` → `RAMPAGE!!`（全屏血红边框闪烁微光）。
+1. **双轨连杀系统（无时间限制，纯粹正反馈）**
+   - **击杀阶梯（不限时间，直到 `SHUT DOWN!` 才清零）**：`First Blood!`（附带清脆「叮铃~」金币补刀音效）→ `Double Kill!` → `Triple Kill!` → `Ultra Kill!` → `RAMPAGE!!`（全屏血红边框闪烁微光）。
    - **不死连胜（单会话累计无新报错）**：3 连杀 `Killing Spree` → `Dominating` → `Mega Kill` → `Unstoppable` → `Wicked Sick` → `Monster Kill` → 9 连杀 `Godlike!` → 10 连杀 `HOLY SHIT!`。
 2. **新增经典战斗事件**
    - **`BUYBACK!`（买活反杀）**：刚被 `SHUT DOWN!` 终结后 60 秒内火速修好所有报错归零，触发「买活」金币+战鼓和弦。

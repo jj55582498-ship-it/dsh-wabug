@@ -187,8 +187,9 @@ export function apply(ctx, config = {}) {
   trace(`apply preset=${presetId} scope=${scope} multiKillWindowMs=${multiKillWindowMs}`)
 
   const chosen = new Map()
-  const states = new Map() // sessionId -> { prevErrors, prevTotalTests, multiKill, lastKillAt, lastShutdownAt, spree, suspiciousDelete, inFixContext }
+  const states = new Map() // sessionId -> { prevErrors, prevTotalTests, multiKill, lastShutdownAt, spree, suspiciousDelete, inFixContext }
   const toolCalls = new Map() // toolUseId -> { name, input }
+  const seenToolResults = new Set() // `${sid}:${callId || seq}` 防同一次 tool/result 重复投递
 
   const presetOf = (session) => {
     if (!session) return undefined
@@ -300,12 +301,8 @@ export function apply(ctx, config = {}) {
     const isBuyback = st.lastShutdownAt > 0 && now - st.lastShutdownAt <= buybackWindowMs && currErrors === 0
     if (isBuyback) st.lastShutdownAt = 0
 
-    if (st.lastKillAt > 0 && now - st.lastKillAt <= multiKillWindowMs) {
-      st.multiKill += kills
-    } else {
-      st.multiKill = kills
-    }
-    st.lastKillAt = now
+    // 无时间限制：只要没被 SHUT DOWN! 终结，每次修 Bug 都持续叠加正反馈
+    st.multiKill += kills
     st.spree += kills
 
     const mk = getMultiKillInfo(st.multiKill)
@@ -355,6 +352,12 @@ export function apply(ctx, config = {}) {
     if (event?.type === 'tool/result') {
       const data = event.data ?? {}
       const callId = data.toolUseId ?? data.callId ?? data.id
+      const dedupKey = callId ? `${sid}:call:${callId}` : (event.seq !== undefined ? `${sid}:seq:${event.seq}` : null)
+      if (dedupKey) {
+        if (seenToolResults.has(dedupKey)) return
+        seenToolResults.add(dedupKey)
+        if (seenToolResults.size > 500) seenToolResults.clear()
+      }
       const call = callId ? toolCalls.get(callId) : null
       if (callId) toolCalls.delete(callId)
 

@@ -13,6 +13,8 @@ import {
 } from './bugs.js'
 
 const cases = [
+  ['1. add(2, 3) === 5', () => assert.equal(add(2, 3), 5)],
+  ['2. isEven(4) === true', () => assert.equal(isEven(4), true)],
   ['3. clamp(-3, 0, 5) === 0', () => assert.equal(clamp(-3, 0, 5), 0)],
   ['4. capitalize("hello") === "Hello"', () => assert.equal(capitalize('hello'), 'Hello')],
   ['5. unique([1,1,2]) === [1,2]', () => assert.deepEqual(unique([1, 1, 2]), [1, 2])],
