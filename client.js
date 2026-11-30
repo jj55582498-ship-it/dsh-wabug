@@ -143,16 +143,19 @@ window.__ModuleLoader__.load({
     let hideTimer = null
     let flashOverlay = null
     let flashTimer = null
+    let flashRemoveTimer = null
 
     function clearUi() {
       if (hideTimer) { clearTimeout(hideTimer); hideTimer = null }
       if (flashTimer) { clearTimeout(flashTimer); flashTimer = null }
+      if (flashRemoveTimer) { clearTimeout(flashRemoveTimer); flashRemoveTimer = null }
       if (banner) { banner.remove(); banner = null }
       if (flashOverlay) { flashOverlay.remove(); flashOverlay = null }
     }
 
     function triggerBloodFlash() {
-      if (flashTimer) clearTimeout(flashTimer)
+      if (flashTimer) { clearTimeout(flashTimer); flashTimer = null }
+      if (flashRemoveTimer) { clearTimeout(flashRemoveTimer); flashRemoveTimer = null }
       if (!flashOverlay) {
         flashOverlay = document.createElement('div')
         flashOverlay.dataset.dshWabugFlash = 'true'
@@ -167,8 +170,9 @@ window.__ModuleLoader__.load({
       }
       flashTimer = setTimeout(() => {
         if (flashOverlay) flashOverlay.style.opacity = '0'
-        setTimeout(() => {
+        flashRemoveTimer = setTimeout(() => {
           if (flashOverlay) { flashOverlay.remove(); flashOverlay = null }
+          flashRemoveTimer = null
         }, 460)
       }, 1200)
     }
@@ -186,11 +190,13 @@ window.__ModuleLoader__.load({
       const speech = ev.spreeTitle ? `${ev.title} ${ev.spreeTitle}` : ev.title
       if (speech) speakAnnouncer(speech)
 
-      if (!banner) {
-        banner = document.createElement('div')
-        banner.setAttribute('role', 'status')
-        document.body.append(banner)
-      }
+      // 每次新事件直接销毁旧横幅并重建，确保一个替换一个、干净不重叠
+      if (hideTimer) { clearTimeout(hideTimer); hideTimer = null }
+      if (banner) { banner.remove(); banner = null }
+
+      banner = document.createElement('div')
+      banner.setAttribute('role', 'status')
+      document.body.append(banner)
 
       const isBad = ev.type === 'shutdown' || ev.type === 'denied'
       const borderColor = isBad

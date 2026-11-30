@@ -234,6 +234,12 @@ export function apply(ctx, config = {}) {
   const queue = []
   const waiters = new Set()
   const pushClient = (payload) => {
+    // 同一会话若还有未消费的旧播报，直接用最新播报替换，避免快速连修时积压排队闪烁
+    if (payload?.sessionId) {
+      for (let i = queue.length - 1; i >= 0; i -= 1) {
+        if (queue[i]?.sessionId === payload.sessionId) queue.splice(i, 1)
+      }
+    }
     queue.push({ id: randomUUID(), ...payload })
     if (queue.length > 20) queue.shift()
     if (waiters.size === 0) return
