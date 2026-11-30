@@ -1,8 +1,14 @@
-# 杀神模式：宿主钩子按 preset `wabug` 认会话。
+# 杀神模式：宿主钩子配置
+# scope 可选值：
+#   preset    （默认）仅在「杀神模式」单窗口内生效
+#   workspace 对指定工作区下的所有模式窗口生效（需配合 workspaces 列表）
+#   global    全局生效：所有模式、所有窗口修 Bug 都触发播报
 - insert:
     - id: dsh-wabug
       name: dsh-wabug
       config:
-        # 只认这个 preset 的会话
         agentPreset: wabug
+        scope: preset
         multiKillWindowMs: 600000
+        # workspaces:
+        #   - C:/path/to/your/project

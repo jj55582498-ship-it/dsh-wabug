@@ -89,6 +89,25 @@ window.__ModuleLoader__.load({
       osc.stop(now + 0.55)
     }
 
+    function playBuybackChord() {
+      const ctx = getAudio()
+      if (!ctx) return
+      const now = ctx.currentTime
+      playCoinDing()
+      for (const freq of [293.66, 440, 587.33]) {
+        const osc = ctx.createOscillator()
+        const gain = ctx.createGain()
+        osc.type = 'triangle'
+        osc.frequency.setValueAtTime(freq, now + 0.06)
+        gain.gain.setValueAtTime(0.14, now + 0.06)
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55)
+        osc.connect(gain)
+        gain.connect(ctx.destination)
+        osc.start(now + 0.06)
+        osc.stop(now + 0.55)
+      }
+    }
+
     function playDeniedBuzz() {
       const ctx = getAudio()
       if (!ctx) return
@@ -155,7 +174,8 @@ window.__ModuleLoader__.load({
     }
 
     function showKillBanner(ev) {
-      if (ev.coinDing) playCoinDing()
+      if (ev.buyback) playBuybackChord()
+      else if (ev.coinDing) playCoinDing()
       if (ev.rampage) {
         playRampageChord()
         triggerBloodFlash()

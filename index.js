@@ -91,7 +91,7 @@ export function extractErrorCount(output = '', isError = false) {
 
   // 2. Jest / Vitest / Pytest: N failed
   const failedMatch = text.match(/\b(\d+)\s+failed\b/i)
-  if (failedMatch) return Math.max(1, Number(failedMatch[1]))
+  if (failedMatch) return Number(failedMatch[1])
 
   // 3. Python unittest: FAILED (failures=N, errors=M)
   const pyFail = text.match(/failures=(\d+)/i)
@@ -121,23 +121,36 @@ export function extractErrorCount(output = '', isError = false) {
   return 0
 }
 
+export function extractTotalTests(output = '') {
+  const text = String(output ?? '')
+  const m = text.match(/\b(\d+)\s+failed\s*,\s*(\d+)\s+passed\b/i)
+    ?? text.match(/\b(\d+)\s+passed\s*,\s*(\d+)\s+failed\b/i)
+  if (m) return Number(m[1]) + Number(m[2])
+  return null
+}
+
 export function isSuspiciousDeleteTool(toolName = '', input = {}) {
   const nameLower = String(toolName).toLowerCase()
   if (/delete|remove|unlink/.test(nameLower)) return true
   if (/edit/.test(nameLower)) {
-    const target = String(input?.Target ?? input?.target ?? input?.old_string ?? '')
-    const replacement = String(input?.Replacement ?? input?.replacement ?? input?.new_string ?? '')
+    const target = String(input?.Target ?? input?.target ?? input?.old_string ?? input?.oldText ?? input?.oldString ?? '')
+    const replacement = String(input?.Replacement ?? input?.replacement ?? input?.new_string ?? input?.newText ?? input?.newString ?? '')
+    const path = String(input?.Path ?? input?.path ?? input?.file_path ?? '')
+    const isTestFile = /test|spec/i.test(path) || /assert\.|expect\(|it\(|test\(/i.test(target)
+    if (isTestFile && target.length >= 15 && replacement.trim().length <= Math.floor(target.length * 0.4)) {
+      return true
+    }
     if (target.length >= 60 && replacement.trim().length <= Math.floor(target.length * 0.2)) {
       return true
     }
   }
   if (/write/.test(nameLower)) {
     const content = String(input?.Content ?? input?.content ?? '')
-    const path = String(input?.Path ?? input?.path ?? '')
-    if (/test|spec/i.test(path) && content.trim().length < 20) return true
+    const path = String(input?.Path ?? input?.path ?? input?.file_path ?? '')
+    if (/test|spec/i.test(path) && content.trim().length < 40) return true
   }
   if (/bash|pwsh|run_command|shell|terminal/.test(nameLower)) {
-    const cmd = String(input?.CommandLine ?? input?.command ?? input?.cmd ?? '')
+    const cmd = String(input?.CommandLine ?? input?.command ?? input?.cmd ?? input?.script ?? '')
     if (/\b(?:rm|del|Remove-Item|git\s+rm)\b/i.test(cmd)) return true
   }
   return false
@@ -163,13 +176,18 @@ export const inject = ['agents', 'typert']
 
 export function apply(ctx, config = {}) {
   const presetId = String(config?.agentPreset ?? 'wabug')
+  const scope = String(config?.scope ?? 'preset') // 'preset' | 'workspace' | 'global'
+  const allowedWorkspaces = Array.isArray(config?.workspaces)
+    ? config.workspaces.map((w) => String(w).toLowerCase().replace(/\\/g, '/'))
+    : []
   const multiKillWindowMs = Math.max(1000, Number(config?.multiKillWindowMs ?? 10 * 60_000))
+  const buybackWindowMs = Math.max(1000, Number(config?.buybackWindowMs ?? 60_000))
   const nowFn = typeof config?.now === 'function' ? config.now : () => Date.now()
 
-  trace(`apply preset=${presetId} multiKillWindowMs=${multiKillWindowMs}`)
+  trace(`apply preset=${presetId} scope=${scope} multiKillWindowMs=${multiKillWindowMs}`)
 
   const chosen = new Map()
-  const states = new Map() // sessionId -> { prevErrors, multiKill, lastKillAt, spree, suspiciousDelete, inFixContext }
+  const states = new Map() // sessionId -> { prevErrors, prevTotalTests, multiKill, lastKillAt, lastShutdownAt, spree, suspiciousDelete, inFixContext }
   const toolCalls = new Map() // toolUseId -> { name, input }
 
   const presetOf = (session) => {
@@ -183,13 +201,26 @@ export function apply(ctx, config = {}) {
     return session?.header?.agentPreset
   }
 
+  const isSessionActive = (session) => {
+    if (!session) return false
+    if (scope === 'global') return true
+    if (scope === 'workspace') {
+      if (allowedWorkspaces.length === 0) return true
+      const ws = String(session?.header?.workspacePath ?? session?.workspacePath ?? '').toLowerCase().replace(/\\/g, '/')
+      return allowedWorkspaces.some((w) => ws.includes(w))
+    }
+    return presetOf(session) === presetId
+  }
+
   function getState(sid) {
     let st = states.get(sid)
     if (!st) {
       st = {
         prevErrors: null,
+        prevTotalTests: null,
         multiKill: 0,
         lastKillAt: 0,
+        lastShutdownAt: 0,
         spree: 0,
         suspiciousDelete: false,
         inFixContext: false,
@@ -264,8 +295,11 @@ export function apply(ctx, config = {}) {
   })
   ctx.effect(() => () => service.dispose(), 'dsh-wabug: banner queue')
 
-  function recordKills(sid, session, kills, now) {
+  function recordKills(sid, session, kills, now, prevErrors = 0, currErrors = 0) {
     const st = getState(sid)
+    const isBuyback = st.lastShutdownAt > 0 && now - st.lastShutdownAt <= buybackWindowMs && currErrors === 0
+    if (isBuyback) st.lastShutdownAt = 0
+
     if (st.lastKillAt > 0 && now - st.lastKillAt <= multiKillWindowMs) {
       st.multiKill += kills
     } else {
@@ -276,7 +310,8 @@ export function apply(ctx, config = {}) {
 
     const mk = getMultiKillInfo(st.multiKill)
     const sp = getSpreeInfo(st.spree)
-    trace(`kill +${kills} multiKill=${st.multiKill}(${mk.title}) spree=${st.spree}(${sp?.title ?? '-'}) session=${sid}`)
+    const isAegis = prevErrors >= 5 && currErrors === 0 && !isBuyback
+    trace(`kill +${kills} multiKill=${st.multiKill}(${mk.title}) spree=${st.spree}(${sp?.title ?? '-'}) buyback=${isBuyback} aegis=${isAegis} session=${sid}`)
 
     pushClient({
       sessionId: sid,
@@ -285,12 +320,14 @@ export function apply(ctx, config = {}) {
       kills,
       multiKill: st.multiKill,
       spree: st.spree,
-      title: mk.title,
-      zhTitle: mk.zh,
-      spreeTitle: sp?.title ?? null,
-      spreeZh: sp?.zh ?? null,
-      coinDing: mk.coinDing || kills >= 1,
+      title: isBuyback ? 'BUYBACK!' : mk.title,
+      zhTitle: isBuyback ? '买活反杀！' : mk.zh,
+      spreeTitle: isAegis ? 'AEGIS SNATCHED!' : (sp?.title ?? null),
+      spreeZh: isAegis ? '不朽盾护体 · 一波清零！' : (sp?.zh ?? null),
+      coinDing: mk.coinDing || isBuyback || kills >= 1,
       rampage: mk.rampage,
+      buyback: isBuyback,
+      aegis: isAegis,
     })
   }
 
@@ -299,7 +336,7 @@ export function apply(ctx, config = {}) {
     if (event?.type === 'agent-preset/selected') {
       chosen.set(session.id, event.data?.agentPreset)
     }
-    if (presetOf(session) !== presetId) return
+    if (!isSessionActive(session)) return
 
     const sid = session.id
     if (event?.type === 'assistant/message') {
@@ -322,7 +359,7 @@ export function apply(ctx, config = {}) {
       if (callId) toolCalls.delete(callId)
 
       const toolName = String(call?.name ?? data.name ?? data.tool ?? '')
-      const cmd = String(call?.input?.CommandLine ?? call?.input?.command ?? call?.input?.cmd ?? '')
+      const cmd = String(call?.input?.CommandLine ?? call?.input?.command ?? call?.input?.cmd ?? call?.input?.script ?? '')
       const output = textFromData(data)
 
       if (isSuspiciousDeleteTool(toolName, call?.input)) {
@@ -333,33 +370,39 @@ export function apply(ctx, config = {}) {
 
       const st = getState(sid)
       const currErrors = extractErrorCount(output, Boolean(data.isError))
+      const currTotalTests = extractTotalTests(output)
       const now = nowFn()
 
       if (st.prevErrors === null) {
         st.prevErrors = currErrors
+        if (currTotalTests !== null) st.prevTotalTests = currTotalTests
         if (currErrors > 0) st.inFixContext = true
         return
       }
 
+      const testsDeleted = st.prevTotalTests !== null && currTotalTests !== null && currTotalTests < st.prevTotalTests
+      if (currTotalTests !== null) st.prevTotalTests = currTotalTests
+
       if (currErrors < st.prevErrors) {
-        const delta = Math.max(1, st.prevErrors - currErrors)
+        const prev = st.prevErrors
+        const delta = Math.max(1, prev - currErrors)
         st.prevErrors = currErrors
         st.inFixContext = currErrors > 0
-        if (st.suspiciousDelete) {
+        if (st.suspiciousDelete || testsDeleted) {
           st.suspiciousDelete = false
-          trace(`DENIED! suspicious delete session=${sid}`)
+          trace(`DENIED! suspicious delete or tests shrunk session=${sid}`)
           pushClient({
             sessionId: sid,
             sessionLabel: String(session?.header?.title || sid).slice(-8),
             type: 'denied',
             title: 'DENIED!',
             zhTitle: '反补！',
-            subtitle: '检测到直接删函数/删测试式修 Bug，击杀无效！',
+            subtitle: '检测到删测试/删函数式修 Bug，击杀无效！',
             spree: st.spree,
           })
           return
         }
-        recordKills(sid, session, delta, now)
+        recordKills(sid, session, delta, now, prev, currErrors)
         return
       }
 
@@ -372,6 +415,7 @@ export function apply(ctx, config = {}) {
           st.spree = 0
           st.multiKill = 0
           st.lastKillAt = 0
+          st.lastShutdownAt = now
           pushClient({
             sessionId: sid,
             sessionLabel: String(session?.header?.title || sid).slice(-8),
@@ -388,7 +432,7 @@ export function apply(ctx, config = {}) {
       // 路线 B：处于修错上下文且验证命令通过（currErrors === 0）
       if (currErrors === 0 && st.inFixContext) {
         st.inFixContext = false
-        if (st.suspiciousDelete) {
+        if (st.suspiciousDelete || testsDeleted) {
           st.suspiciousDelete = false
           pushClient({
             sessionId: sid,
@@ -396,12 +440,12 @@ export function apply(ctx, config = {}) {
             type: 'denied',
             title: 'DENIED!',
             zhTitle: '反补！',
-            subtitle: '检测到直接删函数/删测试式修 Bug，击杀无效！',
+            subtitle: '检测到删测试/删函数式修 Bug，击杀无效！',
             spree: st.spree,
           })
           return
         }
-        recordKills(sid, session, 1, now)
+        recordKills(sid, session, 1, now, 1, 0)
       }
     }
   })
