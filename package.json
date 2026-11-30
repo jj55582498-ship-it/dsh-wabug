@@ -15,6 +15,7 @@
     "client.js",
     "cordis.patch.yml",
     "presets",
+    "demo-arena",
     "assets",
     "locale",
     "README.md",
