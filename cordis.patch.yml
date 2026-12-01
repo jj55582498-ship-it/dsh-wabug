@@ -8,6 +8,6 @@
       name: dsh-wabug
       config:
         agentPreset: wabug
-        scope: preset
+        scope: global
         # workspaces:
         #   - C:/path/to/your/project
