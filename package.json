@@ -1,6 +1,6 @@
 {
   "name": "dsh-wabug",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "杀神模式：bug杀手就是你——监听测试与编译报错数变化，触发 First Blood、Double Kill、RAMPAGE!!、Godlike! 与 SHUT DOWN! / DENIED! 播报与音效。",
   "license": "SEE LICENSE IN LICENSE",
   "type": "module",
@@ -37,7 +37,8 @@
     }
   },
   "engines": {
-    "node": ">=22.16.0"
+    "node": ">=22.16.0",
+    "dsh": ">=0.2.2-rc.3 <0.3.0-0 || >=0.3.0-rc.1 <0.4.0-0"
   },
   "repository": {
     "type": "git",
